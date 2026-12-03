@@ -954,18 +954,30 @@ fn requirement_row(
     row
 }
 
-/// Capped rather than free: a size group takes the widest member, and one long
-/// processor string would otherwise set the column width for the whole table.
-fn requirement_value(text: &str) -> gtk::Label {
-    let label = gtk::Label::builder()
-        .label(text)
+/// A fixed width rather than one taken from the text. A wrapping label asks
+/// for more width when the row offers it less height, so a long processor
+/// string would stand a few pixels wider than its neighbours and push its row
+/// out of line; a size group cannot even that out. An inscription is as wide
+/// as its character count says, and gets as many lines as the text needs at
+/// that width, so nothing is cut off either.
+fn requirement_value(text: &str) -> gtk::Inscription {
+    let cell = gtk::Inscription::builder()
+        .text(text)
         .xalign(0.0)
-        .wrap(true)
+        .min_chars(26)
+        .nat_chars(26)
         .wrap_mode(gtk::pango::WrapMode::WordChar)
-        .max_width_chars(24)
         .build();
-    label.add_css_class("dim-label");
-    label
+    cell.add_css_class("dim-label");
+
+    let (width, ..) = cell.measure(gtk::Orientation::Horizontal, -1);
+    let layout = cell.create_pango_layout(Some(text));
+    layout.set_width(width * gtk::pango::SCALE);
+    layout.set_wrap(gtk::pango::WrapMode::WordChar);
+    let lines = layout.line_count().max(1) as u32;
+    cell.set_min_lines(lines);
+    cell.set_nat_lines(lines);
+    cell
 }
 
 fn fill_requirements(into: &Requirements, store: &crate::epic::store::About) {
