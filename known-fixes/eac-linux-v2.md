@@ -25,7 +25,8 @@ lacks.
 | --- | --- | --- |
 | Secure Boot | The firmware verifies the boot loader and kernel | Turn it on in the firmware settings |
 | Trusted keys | Boot loader, kernel and **every** kernel module are signed by a key Epic recognises | Use your distribution's signed kernel, or CachyOS's EAC kernel |
-| TPM 2.0, measured boot | The boot chain is recorded in the TPM | Turn on fTPM (AMD) or PTT (Intel); systemd-boot and GRUB measure by default, other boot loaders may not |
+| TPM 2.0, measured boot | The boot chain is recorded in the TPM | Turn on fTPM (AMD) or PTT (Intel) |
+| A suitable boot manager | It verifies what it loads against Secure Boot and measures it into the TPM, and is itself signed with a trusted key | systemd-boot, or GRUB signed by your distribution through shim; Limine does not measure |
 | Kernel lockdown | `lockdown=integrity`, set explicitly at boot | Kernel parameter, even where the kernel locks itself down under Secure Boot |
 | BPF LSM | `bpf` in the list of security modules | Kernel parameter `lsm=...,bpf` |
 | Signed modules only | `module.sig_enforce=1` | Kernel parameter |
@@ -46,6 +47,10 @@ Two things catch people out:
   once enrolled for DKMS or akmods, which is how the NVIDIA driver is usually
   signed on Fedora and Ubuntu, fails the check on its own. List them with
   `mokutil --list-enrolled` and remove your own with `mokutil --delete`.
+- **Never re-sign the trusted files with your own key.** A kernel or boot
+  manager that already carries your distribution's or CachyOS's signature must
+  not be run through `sbctl sign`, even when `sbctl verify` lists it as
+  unsigned. A second signature makes the boot count as verified by your key.
 - **Lockdown and kexec must be set explicitly at boot.** Some kernels lock
   themselves down under Secure Boot anyway, but Epic asks for
   `lockdown=integrity` and the kexec switch on the command line.
@@ -57,15 +62,18 @@ Starting the game on a machine that does not meet them only shows an error,
 it does not get you banned.
 
 Steam Deck and other SteamOS machines are not supported for now: Epic says they
-lack the Secure Boot support it needs. Tournaments are not available on Linux
+lack the Secure Boot support it needs. Do not enrol Secure Boot keys on a Steam
+Deck: it has no standard way to turn Secure Boot off again, and can end up
+unable to boot. Tournaments are not available on Linux
 yet either.
 
 ## General steps
 
 1. **Firmware settings.** Boot in UEFI mode with CSM off. Turn on the TPM
    (fTPM / PTT), the IOMMU (AMD-Vi or SVM on AMD, VT-d on Intel) and Secure
-   Boot. If you dual boot Windows with BitLocker, have its recovery key at hand
-   before you change Secure Boot keys.
+   Boot. Changing Secure Boot keys changes what the TPM measures: if you dual
+   boot Windows with BitLocker, or bound a LUKS disk to the TPM, have the
+   recovery key or passphrase at hand first.
 2. **A trusted boot chain.** Use your distribution's signed kernel and boot
    loader, or CachyOS's EAC kernel (see below). A kernel you built yourself will
    not pass.
@@ -114,11 +122,31 @@ drivers, so treat it as a starting point and check the result with Divine.
 
 ### CachyOS
 
-The easiest one: CachyOS ships a kernel built and signed for EAC
-(`linux-cachyos-eac`), a signed systemd-boot, and `eac-status` to check the
-result. Follow the CachyOS wiki, which also covers keeping your own Secure Boot
-keys:
+The easiest one. CachyOS ships a kernel built and signed for EAC
+(`linux-cachyos-eac`), a systemd-boot signed with the same key, signed NVIDIA,
+ZFS and r8125 modules for that kernel, and a script that sets it all up. Your
+own Secure Boot keys stay; the CachyOS EAC CA is added next to them, and the
+EAC kernel gets its own boot entry.
 
+1. Update the system (`sudo pacman -Syu`); the script needs cachyos-settings
+   1.4.4 or newer.
+2. Unless you already use Secure Boot with keys made by sbctl, put the
+   firmware into Setup Mode with Secure Boot off
+   (`systemctl reboot --firmware-setup`).
+3. Run `sudo eac-setup`. It enrols the keys, installs the packages that match
+   your hardware, signs your normal kernels and boot manager with your own key,
+   and creates the EAC entry from your current kernel options.
+4. Turn Secure Boot on in the firmware.
+5. Run `sudo eac-setup boot` to boot into the EAC entry once, then check it
+   with `sudo eac-status`. The next reboot is your normal system again.
+
+With Limine, rEFInd or GRUB as boot manager, the script installs the signed
+systemd-boot as a separate firmware entry and boots it with BootNext; never
+start the EAC kernel from your usual boot menu, it will not pass. GRUB support
+is experimental and does not work with an encrypted /boot yet. DKMS modules,
+such as `virtualbox-host-dkms`, do not load in the EAC entry.
+
+The full guide, including the manual steps:
 <https://wiki.cachyos.org/configuration/easy_anti_cheat/>
 
 ### Fedora
@@ -189,7 +217,9 @@ your own MOK.
 Arch's kernel is not signed with a key Epic knows, and a kernel you sign
 yourself does not pass. The way out is the one CachyOS uses: CachyOS's EAC
 kernel and signed systemd-boot from the CachyOS repository, as an extra boot
-entry. Untested on plain Arch.
+entry. If your boot manager is Limine, rEFInd or a GRUB you signed yourself,
+add the signed systemd-boot as its own firmware entry, the way the CachyOS
+guide's manual steps describe. Untested on plain Arch.
 
 ### NixOS
 
@@ -253,6 +283,15 @@ grep -c easyanticheat_eos /proc/net/unix             # 1 once the service is ins
   start. Answer yes and enter your password.
 - **"This game requires iommu.passthrough=0 and intel_iommu=on at boot."**
   Add both to the kernel command line, also on AMD, and reboot.
+- **The game says the system is not supported although every check passes.**
+  Most often the wrong boot entry was started: the EAC kernel booted from
+  Limine, GRUB or an automatically created entry instead of the signed
+  systemd-boot one. On MSI boards it can also be the firmware's default
+  policy, which starts every file without verifying it even with Secure Boot
+  on: in the Secure Boot settings set Image Execution Policy to Deny Execute
+  for fixed and removable media, or Secure Boot Preset to Maximum Security.
+  Do not switch Secure Boot Mode to Standard or restore factory keys there;
+  both remove your keys and the CachyOS CA.
 - **"Easy Anti-Cheat service installation failed with 13."** The installer
   could not run. `~/.cache/com.epicgames.easyanticheat/service.log` says why.
   On NixOS this is expected; see above.
