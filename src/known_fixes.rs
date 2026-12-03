@@ -41,6 +41,10 @@ pub struct Fix {
     pub fake_epic_launcher: bool,
     pub eac_runtime: bool,
     pub battleye_runtime: bool,
+    /// The game runs Easy Anti-Cheat for Linux (v2), which works through a
+    /// system service and checks how the machine booted. The old EAC runtime
+    /// has no part in that, and the game's page lists what the machine lacks.
+    pub eac_linux_v2: bool,
     /// Why, in a sentence or two, shown on the game's page.
     pub note: String,
     /// A longer write-up under `known-fixes/`, for what a sentence cannot hold.

@@ -13,6 +13,7 @@ mod config;
 mod covers;
 mod discord;
 mod disk;
+mod eac_linux;
 mod epic;
 mod exe_icon;
 mod gamescope;

@@ -1,6 +1,13 @@
 {
-  "revision": 1,
+  "revision": 2,
   "games": {
+    "Fortnite": {
+      "title": "Fortnite",
+      "eac_linux_v2": true,
+      "note": "Fortnite runs Easy Anti-Cheat for Linux, which only lets the game start on a machine that booted with Secure Boot and a locked down kernel. Below is what this machine meets and what it still lacks.",
+      "page": "eac-linux-v2.md",
+      "page_title": "Easy Anti-Cheat for Linux"
+    },
     "9d2d0eb64d5c44529cece33fe2a46482": {
       "title": "Grand Theft Auto V",
       "fake_epic_launcher": true,

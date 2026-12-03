@@ -50,6 +50,11 @@ pub(super) fn fixes_group(app: &Rc<App>, game: &Game) -> Option<adw::Preferences
             fixes.add_row(&state_row(runtime.title(), saved.runtime_override(runtime)));
         }
     }
+    if fix.eac_linux_v2 {
+        for requirement in crate::eac_linux::requirements() {
+            fixes.add_row(&requirement_row(&requirement));
+        }
+    }
     if let Some(url) = fix.page_url() {
         fixes.add_row(&page_row(app, &fix.page_title, url));
     }
@@ -90,6 +95,27 @@ fn state_row(title: &str, chosen: Option<bool>) -> adw::ActionRow {
     }));
     state.add_css_class("dim-label");
     row.add_suffix(&state);
+    row
+}
+
+/// One thing Easy Anti-Cheat for Linux checks on this machine. What to change
+/// is only worth showing while it is not met.
+fn requirement_row(requirement: &crate::eac_linux::Requirement) -> adw::ActionRow {
+    let row = adw::ActionRow::builder()
+        .title(requirement.title)
+        .use_markup(false)
+        .build();
+    if !requirement.met {
+        row.set_subtitle(requirement.hint);
+    }
+    let (icon, style) = match (requirement.met, requirement.blocking) {
+        (true, _) => ("object-select-symbolic", "success"),
+        (false, true) => ("dialog-warning-symbolic", "error"),
+        (false, false) => ("dialog-information-symbolic", "dim-label"),
+    };
+    let image = gtk::Image::from_icon_name(icon);
+    image.add_css_class(style);
+    row.add_suffix(&image);
     row
 }
 

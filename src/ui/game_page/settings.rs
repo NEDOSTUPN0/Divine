@@ -454,14 +454,25 @@ pub(super) fn settings_dialog(app: &Rc<App>, game: &Game) {
              the runtime once, and Proton mounts it into the prefix.",
         )
         .build();
+    let eac_linux_v2 = fix.as_ref().is_some_and(|fix| fix.eac_linux_v2);
     for runtime in crate::runtimes::Runtime::ALL {
-        anticheat.add(&runtime_row(
+        let row = runtime_row(
             app,
             &write,
             runtime,
             saved.runtime_override(runtime),
             fix.as_ref().is_some_and(|fix| fix.runtime(runtime)),
-        ));
+        );
+        if runtime == crate::runtimes::Runtime::Eac && eac_linux_v2 {
+            // Switching it off here also drops an override left on from before.
+            row.set_active(false);
+            row.set_sensitive(false);
+            row.set_subtitle(
+                "Not used by this game: it runs Easy Anti-Cheat for Linux, which \
+                 works through a system service instead.",
+            );
+        }
+        anticheat.add(&row);
     }
     proton_page.add(&anticheat);
     proton_page.add(&group(

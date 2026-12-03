@@ -489,7 +489,13 @@ impl GameSettings {
     }
 
     /// Same rule as [`Self::fake_epic_launcher`], for one anti-cheat runtime.
+    /// The one exception to "an override always wins": the EAC runtime is the
+    /// old Linux build of EAC, and a game on Easy Anti-Cheat for Linux never
+    /// loads it, so a switch left on from before only gets in the way.
     pub fn runtime_enabled(&self, runtime: Runtime, fix: Option<&Fix>) -> bool {
+        if runtime == Runtime::Eac && fix.is_some_and(|fix| fix.eac_linux_v2) {
+            return false;
+        }
         self.runtime_override(runtime)
             .unwrap_or_else(|| fix.is_some_and(|fix| fix.runtime(runtime)))
     }
@@ -1072,6 +1078,20 @@ mod tests {
         };
         assert!(!refused.fake_epic_launcher(Some(&fix)));
         assert!(!refused.runtime_enabled(Runtime::BattlEye, Some(&fix)));
+    }
+
+    #[test]
+    fn a_game_on_eac_for_linux_never_gets_the_old_runtime() {
+        let fix = Fix {
+            eac_linux_v2: true,
+            ..Fix::default()
+        };
+        let forced = GameSettings {
+            eac: Some(true),
+            ..GameSettings::default()
+        };
+        assert!(!forced.runtime_enabled(Runtime::Eac, Some(&fix)));
+        assert!(forced.runtime_enabled(Runtime::Eac, None));
     }
 
     #[test]
